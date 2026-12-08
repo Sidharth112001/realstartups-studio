@@ -59,6 +59,8 @@ Output ONLY valid JSON matching this EXACT schema (do not rename keys):
 
 ### 4. YouTube Packaging
 Compact Markdown list, nothing else:
-- **Title:** MAX 60 characters, English, curiosity-led and built from the chosen `angle` and `hook_formula`. Company name in the first 4 words for household brands; for B2B / lesser-known brands, lead with the money figure or conflict. No clickbait claim the `F#` facts cannot back, no banned words, max ONE emoji, end with `#Shorts`.
+- **Title:** Under 45 characters, English, ZERO hashtags, curiosity-led and built from the chosen `angle` and `hook_formula`. Company name in the first 4 words for household brands; for B2B / lesser-known brands, lead with the money figure or conflict. No clickbait claim the `F#` facts cannot back, no banned words, max ONE emoji.
+- **48-Hour Backup Title:** A second title under 45 characters with ZERO hashtags, using a different `hook_formula`, to swap in if the video stalls after 48 hours.
 - **Thumbnail:** One line describing the frame: `thumb_headline` text in `accent` on `bg`, the mascot at 40–50% of the frame, and the share stat as a small corner badge. No real human faces, no verbatim brand logos, never dark or muddy.
 - **Pinned Debate Comment:** Fill the matching `debate_comment_formula` with this company's real decision (one sentence of context from an `F#` fact, then the formula's question). Neutral tone, no founder worship, MAX 30 words.
+- **Description:** 1–2 plain sentences summarizing the verified story, with exactly 3 hashtags (`#Shorts` plus two topic tags) on the last line only.
