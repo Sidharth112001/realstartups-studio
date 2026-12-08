@@ -55,7 +55,7 @@ Output ONLY valid JSON matching this EXACT schema (do not rename keys):
 - **mascot_svg:** Single-line inline SVG drawn in the chosen `mascot_style`, using ONLY the palette colors plus `#FFFFFF`. Single quotes inside the SVG, no `<script>`, no external images or fonts, no real human faces, no verbatim brand logos.
 - **beats:** 6–9 beats whose `dur` values add up to 38–42 seconds and track the Retention Architecture (hook → stakes → twist → proof → loop). Each `caption` is MAX 5 words in ALL CAPS; each `sub` is MAX 6 words.
 - **stat:** `null` on every beat except ONE: the 12–18s twist beat carries the `X vs Y` share stat (`left`, `right` MAX 3 words each, `label` MAX 3 words), and both numbers must trace to an `F#` fact.
-- **Last beat:** Shows the `loop_bridge` line as its caption. No subscribe card, no closing bumper.
+- **Last beat:** Shows the `loop_bridge` line as its caption (the only caption exempt from the 5-word cap). No subscribe card, no closing bumper.
 
 ### 4. YouTube Packaging
 Compact Markdown list, nothing else:
