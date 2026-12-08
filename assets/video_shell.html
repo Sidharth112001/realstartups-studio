@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>@therealstartups Render Shell</title>
+<!-- Reusable shell: never rewrite it per video, only paste VIDEO_DATA.
+     Preview: open in a browser (live loop).  Thumbnail: ?thumb=1.
+     Frame-accurate render (scripts/render.js): ?render=1 exposes window.render(T), window.TOTAL, window.setFormat('45'). -->
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#111;display:flex;justify-content:center;align-items:center;min-height:100vh;font-family:system-ui,-apple-system,sans-serif}
+  body.render{display:block;min-height:0}
+  #stage{position:relative;width:1080px;height:1920px;background:var(--bg,#F6F2E9);color:var(--text,#111);overflow:hidden}
+  /* Center 1080x1350 4:5 Safe Zone (top: 285px, bottom: 285px) */
+  #safe{position:absolute;top:285px;left:0;width:1080px;height:1350px;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:64px 56px}
+  /* Burned-in captions (upper-middle safe zone) */
+  #caption{font-size:74px;font-weight:900;line-height:1.12;text-align:center;text-transform:uppercase;letter-spacing:-1px;background:var(--surface,#FFF);color:var(--text,#111);padding:26px 38px;border-radius:28px;border:6px solid var(--text,#111);box-shadow:12px 12px 0 var(--accent,#FF5A1F);max-width:960px}
+  /* Mascot & micro-pulse stage */
+  #visual{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;width:100%;gap:36px}
+  #mascot{width:460px;height:460px;animation:float 2.6s ease-in-out infinite}
+  #mascot svg{width:100%;height:100%}
+  #sub{font-size:44px;font-weight:800;text-align:center;color:var(--text,#111);max-width:900px}
+  /* X vs Y Share-Stat Comparison Card */
+  #stat{display:none;width:940px;background:var(--text,#111);color:#FFF;border-radius:32px;padding:42px;border:6px solid var(--accent,#FF5A1F)}
+  #stat-label{font-size:32px;font-weight:800;letter-spacing:2px;text-transform:uppercase;color:var(--accent,#FF5A1F);text-align:center;margin-bottom:24px}
+  #stat-grid{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:24px;text-align:center}
+  .stat-val{font-size:78px;font-weight:900;line-height:1}
+  .stat-vs{font-size:38px;font-weight:900;background:var(--accent,#FF5A1F);color:#FFF;padding:12px 22px;border-radius:999px}
+  /* Moving @therealstartups Watermark (clockwise; 6 s hold + 1.5 s glide; top y=150 clears the platform top bar,
+     bottom stays above the bottom 20%). The .f45 path keeps it inside the 4:5 crop (y 285-1635). */
+  .wm{position:absolute;font:800 30px/1 system-ui,sans-serif;color:rgba(0,0,0,.45);background:rgba(255,255,255,.55);padding:10px 18px;border-radius:12px;z-index:99;animation:wm 30s ease-in-out infinite}
+  .wm.f45{animation-name:wm45}
+  @keyframes wm{
+    0%,20%{top:150px;left:48px}
+    25%,45%{top:150px;left:calc(100% - 330px)}
+    50%,70%{top:calc(76% - 48px);left:calc(100% - 330px)}
+    75%,95%{top:calc(76% - 48px);left:48px}
+    100%{top:150px;left:48px}
+  }
+  @keyframes wm45{
+    0%,20%{top:333px;left:48px}
+    25%,45%{top:333px;left:calc(100% - 330px)}
+    50%,70%{top:calc(76% - 48px);left:calc(100% - 330px)}
+    75%,95%{top:calc(76% - 48px);left:48px}
+    100%{top:333px;left:48px}
+  }
+  @keyframes float{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-16px) scale(1.03)}}
+  .pop{animation:pop .28s cubic-bezier(.2,.9,.3,1.2)}
+  @keyframes pop{0%{transform:scale(.94)}100%{transform:scale(1)}}
+  /* Render mode: every animation is paused and seeked to time T by window.render(T) */
+  body.render .wm,body.render #mascot{animation-play-state:paused}
+  /* 4:5 render: drop the caption a little so the watermark's top corners (y 333) never touch it */
+  body.f45 #safe{padding-top:116px}
+  /* Thumbnail Mode (?thumb=1) — ≥130px headline inside 1080x1350 crop */
+  body.thumb #caption{font-size:132px;line-height:1.02;padding:34px 44px}
+  body.thumb #sub,body.thumb #stat{display:none!important}
+  body.thumb #mascot{width:560px;height:560px;animation:none}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="wm">@therealstartups</div>
+  <div id="safe">
+    <div id="caption"></div>
+    <div id="visual">
+      <div id="mascot"></div>
+      <div id="stat">
+        <div id="stat-label"></div>
+        <div id="stat-grid">
+          <div class="stat-val" id="stat-left"></div>
+          <div class="stat-vs">VS</div>
+          <div class="stat-val" id="stat-right" style="color:var(--accent,#FF5A1F)"></div>
+        </div>
+      </div>
+      <div id="sub"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// === PASTE CLAUDE'S VIDEO_DATA JSON BELOW THIS LINE ===
+const VIDEO_DATA = {
+  "company": "Sample",
+  "palette": {"bg": "#FFF7E8", "surface": "#FFFFFF", "accent": "#E63946", "text": "#111111"},
+  "thumb_headline": "14 DAYS TO 6",
+  "mascot_svg": "<svg viewBox='0 0 300 300' xmlns='http://www.w3.org/2000/svg'><circle cx='150' cy='150' r='120' fill='#E63946'/></svg>",
+  "beats": [
+    {"dur": 2.5, "caption": "SUGAR MILLS TOOK 14 DAYS TO PAY.", "sub": "ONE CUT IT TO 6.", "stat": null}
+  ]
+};
+// === END VIDEO_DATA ===
+
+const D = window.VIDEO_DATA_OVERRIDE || VIDEO_DATA;   // render.js can inject a video_data.json
+const r = document.documentElement.style;
+Object.entries(D.palette).forEach(([k,v]) => r.setProperty(`--${k}`, v));
+document.getElementById('mascot').innerHTML = D.mascot_svg;
+
+const cap = document.getElementById('caption');
+const sub = document.getElementById('sub');
+const statBox = document.getElementById('stat');
+const wm = document.querySelector('.wm');
+const mascot = document.getElementById('mascot');
+
+function setBeat(b) {
+  cap.textContent = b.caption;
+  sub.textContent = b.sub || '';
+  if (b.stat) {
+    statBox.style.display = 'block';
+    document.getElementById('stat-label').textContent = b.stat.label || '';
+    document.getElementById('stat-left').textContent = b.stat.left || '';
+    document.getElementById('stat-right').textContent = b.stat.right || '';
+  } else {
+    statBox.style.display = 'none';
+  }
+}
+
+// WCAG contrast ratios of the palette, read by render.js (rule: text >= 7:1)
+function lum(h){h=h.replace('#','');if(h.length===3)h=h.split('').map(c=>c+c).join('');
+  return [0,2,4].map(i=>parseInt(h.substr(i,2),16)/255).map(c=>c<=.03928?c/12.92:Math.pow((c+.055)/1.055,2.4))
+    .reduce((a,c,i)=>a+c*[.2126,.7152,.0722][i],0);}
+function ratio(a,b){const x=lum(a),y=lum(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);}
+window.CONTRAST = {text_on_bg: ratio(D.palette.text, D.palette.bg), text_on_surface: ratio(D.palette.text, D.palette.surface)};
+
+const q = new URLSearchParams(location.search);
+if (q.get('thumb') === '1') {
+  document.body.classList.add('thumb');
+  cap.textContent = D.thumb_headline;
+} else if (q.get('render') === '1' || window.RENDER_MODE) {
+  // Frame-accurate mode: beat times scaled by TIME_SCALE so the video fits the measured voice length
+  document.body.classList.add('render');
+  const S = window.TIME_SCALE || 1;
+  let t0 = 0;
+  const B = D.beats.map((b, i) => { const s = t0; t0 += (b.dur || 3) * S; return {b, i, s, e: t0}; });
+  window.TOTAL = t0;
+  let cur = -1;
+  window.setFormat = f => { wm.classList.toggle('f45', f === '45'); document.body.classList.toggle('f45', f === '45'); };
+  window.render = function (T) {
+    const x = B.find(k => T < k.e) || B[B.length - 1];
+    if (x.i !== cur) { cur = x.i; setBeat(x.b); }
+    const lt = x.i === 0 ? 1 : T - x.s;              // frame 0 shows beat 0 fully, no pop
+    cap.style.animation = 'pop .28s cubic-bezier(.2,.9,.3,1.2) both paused';
+    cap.style.animationDelay = (-Math.min(lt, .28)) + 's';
+    wm.style.animationDelay = (-T) + 's';
+    mascot.style.animationDelay = (-(T % 2.6)) + 's'; // 2.6 s float = micro-pulse
+  };
+  window.render(0);
+} else {
+  let i = 0;
+  function showBeat() {
+    const b = D.beats[i % D.beats.length];
+    cap.classList.remove('pop'); void cap.offsetWidth; cap.classList.add('pop');
+    setBeat(b);
+    i++;
+    setTimeout(showBeat, (b.dur || 3) * 1000);
+  }
+  showBeat(); // Instant Frame 0 render (0.0s delay)
+}
+</script>
+</body>
+</html>
