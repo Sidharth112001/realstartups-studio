@@ -43,9 +43,22 @@ Output ONLY valid JSON matching this EXACT schema (do not rename keys):
   "company": "Company Name",
   "palette": {"bg": "#...", "surface": "#...", "accent": "#...", "text": "#..."},
   "thumb_headline": "MAX 4 WORDS",
-  "mascot_svg": "<svg viewBox='0 0 300 300' xmlns='[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)'>...</svg>",
+  "mascot_svg": "<svg viewBox='0 0 300 300' xmlns='http://www.w3.org/2000/svg'>...</svg>",
   "beats": [
     {"dur": 2.5, "caption": "SHORT PUNCHY LINE", "sub": "SHORT CONTEXT", "stat": null},
     {"dur": 3.5, "caption": "THE TURNING POINT", "sub": "WHY IT WORKED", "stat": {"left": "14 DAYS", "right": "6 DAYS", "label": "PAYOUT SPEED"}}
   ]
 }
+```
+- **Palette:** Copy `bg`, `surface`, `accent`, `text` exactly from today's `themes_by_day` entry (or the user's color). Never invent hex values or darken the `bg`.
+- **thumb_headline:** MAX 4 words, ALL CAPS, built from the hook's conflict or the share stat (never the company name alone).
+- **mascot_svg:** Single-line inline SVG drawn in the chosen `mascot_style`, using ONLY the palette colors plus `#FFFFFF`. Single quotes inside the SVG, no `<script>`, no external images or fonts, no real human faces, no verbatim brand logos.
+- **beats:** 6–9 beats whose `dur` values add up to 38–42 seconds and track the Retention Architecture (hook → stakes → twist → proof → loop). Each `caption` is MAX 5 words in ALL CAPS; each `sub` is MAX 6 words.
+- **stat:** `null` on every beat except ONE: the 12–18s twist beat carries the `X vs Y` share stat (`left`, `right` MAX 3 words each, `label` MAX 3 words), and both numbers must trace to an `F#` fact.
+- **Last beat:** Shows the `loop_bridge` line as its caption. No subscribe card, no closing bumper.
+
+### 4. YouTube Packaging
+Compact Markdown list, nothing else:
+- **Title:** MAX 60 characters, English, curiosity-led and built from the chosen `angle` and `hook_formula`. Company name in the first 4 words for household brands; for B2B / lesser-known brands, lead with the money figure or conflict. No clickbait claim the `F#` facts cannot back, no banned words, max ONE emoji, end with `#Shorts`.
+- **Thumbnail:** One line describing the frame: `thumb_headline` text in `accent` on `bg`, the mascot at 40–50% of the frame, and the share stat as a small corner badge. No real human faces, no verbatim brand logos, never dark or muddy.
+- **Pinned Debate Comment:** Fill the matching `debate_comment_formula` with this company's real decision (one sentence of context from an `F#` fact, then the formula's question). Neutral tone, no founder worship, MAX 30 words.
