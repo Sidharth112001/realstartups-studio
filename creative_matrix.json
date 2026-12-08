@@ -1,0 +1,46 @@
+{
+  "themes_by_day": {
+    "Monday":    {"id": "editorial-cream", "bg": "#FFF8EB", "surface": "#FFFFFF", "accent": "#E63946", "text": "#141414", "vibe": "Bold magazine cutout"},
+    "Tuesday":   {"id": "teal-pop",        "bg": "#E6F7F5", "surface": "#FFFFFF", "accent": "#007A7A", "text": "#0B2027", "vibe": "Crisp modern explainer"},
+    "Wednesday": {"id": "sunburst-comic",  "bg": "#FFF3C4", "surface": "#FFFFFF", "accent": "#EA580C", "text": "#111111", "vibe": "High-energy comic panels"},
+    "Thursday":  {"id": "blueprint-bright","bg": "#EBF3FF", "surface": "#FFFFFF", "accent": "#1D4ED8", "text": "#0F172A", "vibe": "Clean product schematic"},
+    "Friday":    {"id": "mint-ledger",     "bg": "#ECFDF5", "surface": "#FFFFFF", "accent": "#059669", "text": "#064E3B", "vibe": "Sharp money and numbers"},
+    "Saturday":  {"id": "coral-poster",    "bg": "#FFF0F5", "surface": "#FFFFFF", "accent": "#DB2777", "text": "#1F1215", "vibe": "Punchy consumer brand poster"},
+    "Sunday":    {"id": "violet-studio",   "bg": "#F3EEFF", "surface": "#FFFFFF", "accent": "#6D28D9", "text": "#1E1038", "vibe": "Clean startup editorial"}
+  },
+  "mascot_styles": [
+    "Bold flat-vector character holding a key product object",
+    "Chunky retro badge emblem with thick dark outlines",
+    "Playful minimalist geometric mascot with expressive eyes",
+    "Clean isometric product-mechanics icon with accent highlights",
+    "Sticker-style illustrated emblem with pop-art shadow"
+  ],
+  "angles": [
+    "myth-bust",
+    "pricing-wedge",
+    "distribution-hack",
+    "near-collapse-turnaround",
+    "accidental-pivot",
+    "competitor-trap",
+    "hidden-economics"
+  ],
+  "hook_formulas": [
+    "Everyone thinks [X]. Actually [Y].",
+    "Competitors took [Big Number]. One company did it in [Small Number].",
+    "One tiny [object/rule] built a [Big Result] giant.",
+    "They almost died in [Year]—until they broke one industry rule.",
+    "Why does [Household Brand] secretly do [Weird Thing]?",
+    "This [everyday product] started as something completely different."
+  ],
+  "debate_comment_formulas": [
+    "Would you have taken that risk or played it safe? YES or NO?",
+    "Smartest business move or pure luck? Drop A (Smart) or B (Luck).",
+    "Did you already know this about [Company]? YES or NO?",
+    "Should more Indian companies copy this strategy today? YES or NO?"
+  ],
+  "loop_bridges": [
+    "...and that single decision is the exact reason why—",
+    "...which brings us right back to the crazy part:",
+    "...and that one twist explains why—"
+  ]
+}
