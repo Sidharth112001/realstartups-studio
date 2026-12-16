@@ -1,0 +1,37 @@
+====================================================================
+@therealstartups Cloud Studio v10.2 — Cleanup & Upload Guide
+====================================================================
+
+PART 1: REMOVE OLD MISPLACED FILES IN GITHUB (Sidharth112001/realstartups-studio)
+1. Click `render.yml` in the root folder -> click `...` (top-right) -> Delete file -> Commit to main.
+2. Click `validate.yml` in the root folder -> click `...` (top-right) -> Delete file -> Commit to main.
+   (They MUST live inside `.github/workflows/`, NOT in the root folder!)
+
+PART 2: UPLOAD THE NEW FILES FROM THIS ZIP
+1. Extract this ZIP file to a folder on your PC.
+2. Open https://github.com/Sidharth112001/realstartups-studio -> click `Add file` -> `Upload files`.
+3. Drag ALL extracted files & folders EXCEPT `.github` into GitHub and commit to `main`:
+   - `SKILL.md`, `CLAUDE_SKILL_UPLOAD.md`, `README.md`, `index.html`, `package.json`, `creative_matrix.json`
+   - `assets/`, `scripts/`, `episodes/`, `windows_sync/`
+4. IMPORTANT — Add `.github/workflows/` safely (Windows browser drag-and-drop sometimes skips dot-folders):
+   - In GitHub, click `Add file` -> `Create new file`.
+   - In the filename box, type:  .github/workflows/render.yml
+   - Open `.github/workflows/render.yml` from this ZIP in Notepad, copy-paste everything, commit to `main`.
+   - Repeat for:  .github/workflows/validate.yml
+   (Or if you use Git / GitHub Desktop, simply copy all extracted files including `.github/` into your repo folder and push once!)
+
+PART 3: ADD ELEVENLABS SECRETS IN GITHUB
+1. Go to Settings -> Secrets and variables -> Actions -> New repository secret:
+   - Name: ELEVENLABS_API_KEY   | Value: your ElevenLabs API key
+   - Name: ELEVENLABS_VOICE_ID  | Value: your 20-25yo female ElevenLabs voice ID
+
+PART 4: ENABLE WINDOWS AUTO-DOWNLOAD (ZERO RENDERING ON PC)
+1. Open the extracted `windows_sync` folder on your Windows PC.
+2. Double-click `INSTALL_AUTO_SYNC.bat` once.
+   Every 5 minutes, Windows checks GitHub Releases and saves finished videos to:
+   D:\eleven Labs\Final Videos\<Company Name>\
+
+PART 5: TEST YOUR CLOUD STUDIO RIGHT NOW
+1. Open the `Actions` tab in Sidharth112001/realstartups-studio.
+2. Click `Render @therealstartups Episode` -> `Run workflow` -> keep `sample_demo` -> click green `Run workflow`.
+3. In ~3 minutes, your first cloud-rendered 9:16 + 4:5 MP4s will appear under Releases AND auto-download to D:\eleven Labs\Final Videos\Sample Demo\!
