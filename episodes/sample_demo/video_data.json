@@ -1,0 +1,103 @@
+{
+  "company": "Demo Mill Co",
+  "style": "neobrutal",
+  "palette": {
+    "bg": "#FFF6E5",
+    "surface": "#FFFFFF",
+    "accent": "#E63946",
+    "text": "#111111"
+  },
+  "thumb_headline": "14 DAYS TO 6",
+  "mascot_svg": "<svg viewBox='0 0 300 300' xmlns='http://www.w3.org/2000/svg'><circle cx='150' cy='150' r='112' fill='#FFD166' stroke='#111111' stroke-width='12'/><rect x='115' y='65' width='70' height='170' rx='18' fill='#FFFFFF' stroke='#111111' stroke-width='10'/><path d='M130 115 L170 115 M130 140 L170 140 M155 115 C175 115 175 160 135 160 L172 195' fill='none' stroke='#E63946' stroke-width='14' stroke-linecap='round' stroke-linejoin='round'/></svg>",
+  "beats": [
+    {
+      "dur": 4.0,
+      "scene": "mashup",
+      "badge": "THE HOOK",
+      "caption": "SUGAR MILLS MADE FARMERS WAIT 14 DAYS.",
+      "sub": "ONE MOVE CHANGED EVERYTHING",
+      "stat": null
+    },
+    {
+      "dur": 6.5,
+      "scene": "split",
+      "badge": "MYTH VS REALITY",
+      "caption": "EVERYONE CALLED IT JUST A SUGAR FACTORY.",
+      "sub": "",
+      "split": {
+        "topLabel": "WHAT PEOPLE SEE",
+        "top": "OLD SUGAR MILL",
+        "bottomLabel": "WHAT IT BUILT",
+        "bottom": "CLEAN POWER + ETHANOL"
+      }
+    },
+    {
+      "dur": 6.0,
+      "scene": "stat",
+      "badge": "THE TWIST",
+      "caption": "THEY CUT FARMER PAYOUTS IN HALF.",
+      "sub": "",
+      "stat": {
+        "left": "14 DAYS",
+        "right": "6 DAYS",
+        "label": "FARMER PAYOUT TIME"
+      }
+    },
+    {
+      "dur": 8.0,
+      "scene": "chart",
+      "badge": "THE PROOF",
+      "caption": "WASTE CANE TURNOVER EXPLODED.",
+      "sub": "ZERO WASTE, THREE INCOME STREAMS",
+      "chart": {
+        "label": "REVENUE GROWTH (INDEX)",
+        "bars": [
+          {
+            "k": "SUGAR",
+            "v": 100,
+            "display": "1X"
+          },
+          {
+            "k": "+POWER",
+            "v": 220,
+            "display": "2.2X"
+          },
+          {
+            "k": "+ETHANOL",
+            "v": 380,
+            "display": "3.8X",
+            "accent": true
+          }
+        ]
+      }
+    },
+    {
+      "dur": 9.0,
+      "scene": "timeline",
+      "badge": "HOW IT SCALED",
+      "caption": "THREE BETS TURNED WASTE INTO PROFIT.",
+      "sub": "",
+      "timeline": [
+        {
+          "year": "STEP 1",
+          "text": "PAY FARMERS FASTER"
+        },
+        {
+          "year": "STEP 2",
+          "text": "BURN HUSK FOR POWER"
+        },
+        {
+          "year": "STEP 3",
+          "text": "BREW FUEL ETHANOL"
+        }
+      ]
+    },
+    {
+      "dur": 5.5,
+      "scene": "mashup",
+      "caption": "THAT IS WHY EVEN OLD MILLS BEAT...",
+      "sub": "",
+      "stat": null
+    }
+  ]
+}
