@@ -107,13 +107,10 @@ function loadShellWithData(dataObj) {
     }
     if (win.render && mode !== 'thumb') win.render(currentTime);
   };
-  frame.src = 'about:blank';
-  setTimeout(() => {
-    frame.contentWindow.VIDEO_DATA_OVERRIDE = dataObj;
-    frame.contentWindow.RENDER_MODE = (mode !== 'thumb');
-    frame.src = 'assets/video_shell.html' + query;
-    sizeStage();
-  }, 30);
+  // The shell reads the episode from sessionStorage when opened with preview=1 (see previewData() in the shell).
+  try { sessionStorage.setItem('rs_video_data', JSON.stringify(dataObj)); } catch {}
+  frame.src = 'assets/video_shell.html' + query + '&preview=1&t=' + Date.now();
+  sizeStage();
 }
 
 async function fetchEpisode(path) {
@@ -162,8 +159,24 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 
+// List every episode folder in the repo (works on GitHub Pages: <owner>.github.io/<repo>/)
+async function listEpisodes() {
+  const sel = document.getElementById('episode-select');
+  const owner = location.hostname.endsWith('.github.io') ? location.hostname.split('.')[0] : null;
+  const repo = location.pathname.split('/').filter(Boolean)[0];
+  if (!owner || !repo) return;
+  try {
+    const res = await fetch(`https://api.github.com/repos/${owner}/${repo}/contents/episodes`);
+    const items = (await res.json()).filter(x => x.type === 'dir');
+    if (!items.length) return;
+    sel.innerHTML = items.map(x => `<option value="episodes/${x.name}/video_data.json">${x.name}</option>`).join('');
+    const pick = new URLSearchParams(location.search).get('ep');
+    if (pick) sel.value = `episodes/${pick}/video_data.json`;
+  } catch {}
+}
+
 window.addEventListener('resize', sizeStage);
-fetchEpisode('episodes/sample_demo/video_data.json').catch(() => {});
+listEpisodes().finally(() => fetchEpisode(document.getElementById('episode-select').value).catch(() => {}));
 requestAnimationFrame(loop);
 </script>
 </body>

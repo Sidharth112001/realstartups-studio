@@ -1,41 +1,57 @@
 name: Render @therealstartups Episode
 
+# Runs by itself when a voice.mp3 is pushed into episodes/<name>/,
+# or by hand from Actions -> Render @therealstartups Episode -> Run workflow.
 on:
   workflow_dispatch:
     inputs:
       episode:
-        description: 'Episode folder inside episodes/ (e.g. sample_demo)'
+        description: 'Episode folder inside episodes/ (e.g. balrampur_chini)'
         required: true
         default: 'sample_demo'
       project_name:
-        description: 'Output file prefix (e.g. Balrampur_Chini)'
-        required: true
-        default: 'Sample_Demo'
+        description: 'Output file prefix (leave blank to use the folder name, e.g. Balrampur_Chini)'
+        required: false
+        default: ''
   push:
     paths:
       - 'episodes/**/voice.mp3'
 
+concurrency:
+  group: render-${{ github.ref }}-${{ inputs.episode || github.sha }}
+  cancel-in-progress: false
+
 jobs:
   render:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 2
 
-      - name: Determine episode folder
+      - name: Pick the episode
         id: meta
+        env:
+          IN_EP: ${{ inputs.episode }}
+          IN_NAME: ${{ inputs.project_name }}
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            EP="episodes/${{ inputs.episode }}"
-            NAME="${{ inputs.project_name }}"
+            EP="episodes/$IN_EP"
+            NAME="$IN_NAME"
           else
             VOICE_FILE=$(git diff-tree --no-commit-id --name-only -r ${{ github.sha }} | grep 'voice\.mp3$' | head -n 1)
             EP=$(dirname "$VOICE_FILE")
-            NAME=$(basename "$EP")
+            NAME=""
           fi
-          echo "ep=$EP" >> $GITHUB_OUTPUT
-          echo "name=$NAME" >> $GITHUB_OUTPUT
+          if [ ! -d "$EP" ]; then echo "::error::Episode folder $EP not found"; exit 1; fi
+          if [ -z "$NAME" ]; then
+            # balrampur_chini -> Balrampur_Chini
+            NAME=$(basename "$EP" | sed -E 's/[^A-Za-z0-9]+/_/g; s/(^|_)([a-z])/\1\u\2/g')
+          fi
+          echo "ep=$EP" >> "$GITHUB_OUTPUT"
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "Episode: $EP  ->  files named $NAME"
 
       - uses: actions/setup-node@v4
         with:
@@ -43,60 +59,68 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+          cache: 'pip'
+          cache-dependency-path: requirements.txt
 
-      - name: Install ffmpeg, Playwright & Chromium
+      - name: Install ffmpeg, Playwright, Chromium and faster-whisper
         run: |
           sudo apt-get update && sudo apt-get install -y ffmpeg
           npm ci || npm install
           npx playwright install --with-deps chromium
+          pip install -r requirements.txt
 
-      - name: Validate episode before rendering
-        run: python scripts/ci_validate.py
+      - name: Check the episode
+        run: python scripts/ci_validate.py "${{ steps.meta.outputs.ep }}"
 
-      - name: Render 9:16, 4:5 & Thumbnails
+      - name: Sync beats to the voice and write captions
+        id: sync
         run: |
-          EP="${{ steps.meta.outputs.ep }}"
-          NAME="${{ steps.meta.outputs.name }}"
+          EP="${{ steps.meta.outputs.ep }}"; NAME="${{ steps.meta.outputs.name }}"
+          mkdir -p "dist/$NAME"
+          DATA="$EP/video_data.json"
+          if [ -f "$EP/voice.mp3" ]; then
+            python scripts/align_beats.py --script "$EP/script.txt" --voice "$EP/voice.mp3" \
+              --data "$EP/video_data.json" --out-data "dist/$NAME/${NAME}_Video_Data_timed.json" \
+              --srt "dist/$NAME/${NAME}_Captions.srt"
+            DATA="dist/$NAME/${NAME}_Video_Data_timed.json"
+          fi
+          echo "data=$DATA" >> "$GITHUB_OUTPUT"
+
+      - name: Render 9:16, 4:5 and thumbnail
+        run: |
+          EP="${{ steps.meta.outputs.ep }}"; NAME="${{ steps.meta.outputs.name }}"
           FIT_ARG=""
           if [ -f "$EP/voice.mp3" ]; then
             DUR=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$EP/voice.mp3")
-            echo "Measured voice duration: ${DUR}s"
+            echo "Voice length: ${DUR}s"
             FIT_ARG="--fit $DUR"
           fi
-          node scripts/render.js \
-            --shell assets/video_shell.html \
-            --data "$EP/video_data.json" \
-            --name "$NAME" \
-            $FIT_ARG \
-            --out "dist/$NAME"
+          node scripts/render.js --shell assets/video_shell.html --data "${{ steps.sync.outputs.data }}" \
+            --name "$NAME" $FIT_ARG --out "dist/$NAME"
 
-      - name: Mix Audio (if voice.mp3 exists) & Run QA
+      - name: Mix audio and run QA
         run: |
-          EP="${{ steps.meta.outputs.ep }}"
-          NAME="${{ steps.meta.outputs.name }}"
+          EP="${{ steps.meta.outputs.ep }}"; NAME="${{ steps.meta.outputs.name }}"
           MUSIC_ARG=""
-          if [ -f "$EP/music.mp3" ]; then
-            MUSIC_ARG="--music $EP/music.mp3"
-          elif [ -f "music/default.mp3" ]; then
-            MUSIC_ARG="--music music/default.mp3"
-          fi
-
+          if [ -f "$EP/music.mp3" ]; then MUSIC_ARG="--music $EP/music.mp3"
+          elif [ -f "music/default.mp3" ]; then MUSIC_ARG="--music music/default.mp3"; fi
           if [ -f "$EP/voice.mp3" ]; then
-            python scripts/mix_audio.py \
-              --video "dist/$NAME/${NAME}_9x16_silent.mp4" \
-              --voice "$EP/voice.mp3" $MUSIC_ARG \
-              --out "dist/$NAME/${NAME}_YouTube.mp4"
-            python scripts/mix_audio.py \
-              --video "dist/$NAME/${NAME}_4x5_silent.mp4" \
-              --voice "$EP/voice.mp3" $MUSIC_ARG \
-              --out "dist/$NAME/${NAME}_LinkedIn.mp4"
-            python scripts/qa_frames.py "dist/$NAME/${NAME}_YouTube.mp4"
+            python scripts/mix_audio.py --video "dist/$NAME/${NAME}_9x16_silent.mp4" --voice "$EP/voice.mp3" $MUSIC_ARG --out "dist/$NAME/${NAME}_YouTube.mp4"
+            python scripts/mix_audio.py --video "dist/$NAME/${NAME}_4x5_silent.mp4" --voice "$EP/voice.mp3" $MUSIC_ARG --out "dist/$NAME/${NAME}_LinkedIn.mp4"
+            rm "dist/$NAME/${NAME}_9x16_silent.mp4" "dist/$NAME/${NAME}_4x5_silent.mp4"
+            python scripts/qa_frames.py "dist/$NAME/${NAME}_YouTube.mp4" | tee "dist/$NAME/${NAME}_QA.txt"
           else
-            echo "No voice.mp3 found in $EP — uploading silent renders & thumbnails."
+            echo "No voice.mp3 in $EP yet: uploading silent previews and the thumbnail only." | tee "dist/$NAME/${NAME}_QA.txt"
           fi
+          {
+            echo "## $NAME"
+            echo '```'; cat "dist/$NAME/${NAME}_QA.txt"; echo '```'
+            echo "Download everything from **Artifacts → ${NAME}-finals** at the bottom of this page."
+          } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Upload Finished Videos & QA Sheets
+      - name: Upload finished videos, thumbnail, captions and QA sheets
         uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.meta.outputs.name }}-finals
           path: dist/${{ steps.meta.outputs.name }}/*
+          retention-days: 30

@@ -1,6 +1,8 @@
 """Plain-English and ElevenLabs script check."""
 import re, sys
 raw = open(sys.argv[1], encoding='utf-8').read()
+# the last line of script.txt is the music-bed note (mood and BPM), not spoken
+raw = '\n'.join(l for l in raw.splitlines() if not re.search(r'^\s*(music|bed|mood)\b|\bBPM\b', l, re.I))
 tags = re.findall(r'\[([^\]]*)\]', raw)
 t = re.sub(r'\[[^\]]*\]|<[^>]*>', '', raw)
 sents = [x.strip() for x in re.split(r'(?<=[.!?])\s+|\n+', t) if re.search(r'[A-Za-z]', x)]

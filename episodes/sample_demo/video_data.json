@@ -13,7 +13,6 @@
     {
       "dur": 4.0,
       "scene": "mashup",
-      "badge": "THE HOOK",
       "caption": "SUGAR MILLS MADE FARMERS WAIT 14 DAYS.",
       "sub": "ONE MOVE CHANGED EVERYTHING",
       "stat": null
@@ -47,10 +46,10 @@
       "dur": 8.0,
       "scene": "chart",
       "badge": "THE PROOF",
-      "caption": "WASTE CANE TURNOVER EXPLODED.",
-      "sub": "ZERO WASTE, THREE INCOME STREAMS",
+      "caption": "ONE STALK, THREE PRODUCTS.",
+      "sub": "ZERO WASTE",
       "chart": {
-        "label": "REVENUE GROWTH (INDEX)",
+        "label": "INCOME PER STALK (DEMO INDEX)",
         "bars": [
           {
             "k": "SUGAR",
@@ -75,7 +74,7 @@
       "dur": 9.0,
       "scene": "timeline",
       "badge": "HOW IT SCALED",
-      "caption": "THREE BETS TURNED WASTE INTO PROFIT.",
+      "caption": "THREE SIMPLE BETS.",
       "sub": "",
       "timeline": [
         {
@@ -95,7 +94,7 @@
     {
       "dur": 5.5,
       "scene": "mashup",
-      "caption": "THAT IS WHY EVEN OLD MILLS BEAT...",
+      "caption": "THAT IS WHY THIS MILL STILL WINS...",
       "sub": "",
       "stat": null
     }

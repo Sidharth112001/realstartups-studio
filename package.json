@@ -1,11 +1,12 @@
 {
   "name": "therealstartups-video-studio",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "private": true,
   "description": "@therealstartups modular multi-scene motion engine and GitHub Actions render studio",
   "scripts": {
     "validate": "python scripts/ci_validate.py",
-    "render:demo": "node scripts/render.js --shell assets/video_shell.html --data episodes/sample_demo/video_data.json --name Sample_Demo --out dist/Sample_Demo"
+    "render:demo": "node scripts/render.js --shell assets/video_shell.html --data episodes/sample_demo/video_data.json --name Sample_Demo --out dist/Sample_Demo",
+    "check": "python scripts/simple_check.py episodes/sample_demo/script.txt"
   },
   "dependencies": {
     "playwright": "^1.49.0"

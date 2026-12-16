@@ -2,11 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>@therealstartups Creative Render Shell v2</title>
+<title>@therealstartups Creative Render Shell v3</title>
 <!-- Reusable multi-scene motion shell: never rewrite per video, only paste VIDEO_DATA.
      Preview: open in browser (live loop). Thumbnail: ?thumb=1.
      Frame-accurate render (scripts/render.js): ?render=1 exposes window.render(T), window.TOTAL, window.setFormat('45'), window.CONTRAST.
-     New optional beat scenes: "mashup" (default, SVG stroke draw-in), "stat" (X vs Y), "chart" (animated bar chart),
+     New optional beat scenes: "mashup" (default, floating mascot), "stat" (X vs Y), "chart" (animated bar chart),
      "split" (Myth vs Reality / Before vs After reveal), "timeline" (3-step milestone stepper).
      New optional top-level style: "neobrutal" (default), "editorial", "blueprint". -->
 <style>
@@ -216,7 +216,12 @@ const VIDEO_DATA = {
 };
 // === END VIDEO_DATA ===
 
-const D = window.VIDEO_DATA_OVERRIDE || VIDEO_DATA;
+// Data source, in order: render.js override, the preview page (index.html, ?preview=1), the pasted block above.
+function previewData() {
+  if (!/[?&]preview=1/.test(location.search)) return null;
+  try { return JSON.parse(sessionStorage.getItem('rs_video_data') || 'null'); } catch { return null; }
+}
+const D = window.VIDEO_DATA_OVERRIDE || previewData() || VIDEO_DATA;
 const stage = document.getElementById('stage');
 if (D.style) stage.classList.add('style-' + D.style);
 
@@ -225,16 +230,6 @@ Object.entries(D.palette).forEach(([k, v]) => rootStyle.setProperty(`--${k}`, v)
 
 const mascotEl = document.getElementById('mascot');
 mascotEl.innerHTML = D.mascot_svg;
-
-// Measure SVG stroke paths for deterministic draw-in reveal on Beat 0
-const strokePaths = Array.from(mascotEl.querySelectorAll('path, circle, rect, line, polyline, polygon'))
-  .map(el => {
-    try {
-      const len = el.getTotalLength ? el.getTotalLength() : 0;
-      const hasStroke = el.getAttribute('stroke') && el.getAttribute('stroke') !== 'none';
-      return (len > 0 && hasStroke) ? {el, len} : null;
-    } catch { return null; }
-  }).filter(Boolean);
 
 const capEl = document.getElementById('caption');
 const badgeEl = document.getElementById('badge');
@@ -375,19 +370,9 @@ function renderSceneAt(beatInfo, T, totalDur) {
   if (currentScene === 'mashup') {
     const floatY = Math.sin((T / 2.6) * Math.PI * 2) * -16;
     const floatS = 1 + (Math.sin((T / 2.6) * Math.PI * 2) * 0.025 + 0.025);
-    mascotEl.style.transform = `translateY(${floatY.toFixed(2)}px) scale(${floatS.toFixed(4)})`;
-
-    // SVG stroke draw-in on Beat 0 (0.0s shows 45% drawn so Frame 0 is bold & recognizable, finishes at 1.0s)
-    strokePaths.forEach(({el, len}) => {
-      if (beatInfo.i === 0 && T < 1.0) {
-        const p = 0.45 + 0.55 * easeOutCubic(clamp(T / 1.0));
-        el.style.strokeDasharray = `${len}`;
-        el.style.strokeDashoffset = `${(len * (1 - p)).toFixed(2)}`;
-      } else {
-        el.style.strokeDasharray = 'none';
-        el.style.strokeDashoffset = '0';
-      }
-    });
+    // Frame 0 shows the full mascot (scroll-stop rule); later mashup beats pop in.
+    const pop = beatInfo.i === 0 ? 1 : 0.82 + 0.18 * easeOutBack(clamp(lt / 0.32));
+    mascotEl.style.transform = `translateY(${floatY.toFixed(2)}px) scale(${(floatS * pop).toFixed(4)})`;
   } else if (currentScene === 'stat') {
     const p = easeOutBack(clamp(lt / 0.38));
     statBox.style.transform = `scale(${(0.86 + 0.14 * p).toFixed(4)})`;
@@ -446,7 +431,9 @@ window.render = function(T) {
 
 if (q.get('thumb') === '1') {
   document.body.classList.add('thumb');
-  capEl.textContent = D.thumb_headline;
+  // numbers and money in the headline get the accent colour so the stat jumps out
+  capEl.innerHTML = (D.thumb_headline || '').trim().split(/\s+/).map(w =>
+    /[0-9₹$%]/.test(w) ? `<span class="kw active">${w}</span>` : w).join(' ');
 } else if (q.get('render') === '1' || window.RENDER_MODE) {
   document.body.classList.add('render');
   window.render(0);
