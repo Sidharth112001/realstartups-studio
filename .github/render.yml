@@ -1,0 +1,399 @@
+name: Render @therealstartups Episode
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'episodes/**/render_trigger.json'
+      - 'episodes/**/video_data.json'
+      - 'episodes/**/script.txt'
+  workflow_dispatch:
+    inputs:
+      episode_slug:
+        description: 'Episode folder name inside episodes/ (e.g. sample_demo)'
+        required: true
+        default: 'sample_demo'
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: render-${{ github.ref }}-${{ inputs.episode_slug || github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Detect target episode
+        id: target
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            EP_SLUG="${{ inputs.episode_slug }}"
+            EP_DIR="episodes/${EP_SLUG}"
+          else
+            CHANGED=$(git diff-tree --no-commit-id --name-only -r ${{ github.sha }} | grep -E '^episodes/[^/]+/' | head -n 1 || true)
+            if [ -z "$CHANGED" ]; then
+              echo "No episode files changed in this commit. Skipping render."
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            EP_SLUG=$(echo "$CHANGED" | cut -d'/' -f2)
+            EP_DIR="episodes/${EP_SLUG}"
+          fi
+
+          if [ ! -f "$EP_DIR/video_data.json" ]; then
+            echo "ERROR: $EP_DIR/video_data.json not found."
+            exit 1
+          fi
+
+          TRIGGER="$EP_DIR/render_trigger.json"
+          if [ -f "$TRIGGER" ]; then
+            PROJECT_NAME=$(jq -r '.project_name // empty' "$TRIGGER")
+            DISPLAY_NAME=$(jq -r '.display_name // empty' "$TRIGGER")
+            MUSIC_PROMPT=$(jq -r '.music_prompt // empty' "$TRIGGER")
+            FALLBACK_MUSIC=$(jq -r '.fallback_music // empty' "$TRIGGER")
+          else
+            PROJECT_NAME=""
+            DISPLAY_NAME=""
+            MUSIC_PROMPT=""
+            FALLBACK_MUSIC=""
+          fi
+
+          [ -z "$PROJECT_NAME" ] && PROJECT_NAME="$EP_SLUG"
+          [ -z "$DISPLAY_NAME" ] && DISPLAY_NAME=$(jq -r '.company // empty' "$EP_DIR/video_data.json")
+          [ -z "$DISPLAY_NAME" ] && DISPLAY_NAME="$PROJECT_NAME"
+          [ -z "$MUSIC_PROMPT" ] && MUSIC_PROMPT="Soothing, creative, minimalist ambient marimba and soft warm synth pads, curious storytelling pulse, 96 BPM, instrumental only, no vocals"
+
+          SAFE_NAME=$(echo "$PROJECT_NAME" | tr ' ' '_' | tr -cd 'A-Za-z0-9_-')
+
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+          echo "ep_slug=$EP_SLUG" >> "$GITHUB_OUTPUT"
+          echo "ep_dir=$EP_DIR" >> "$GITHUB_OUTPUT"
+          echo "project_name=$SAFE_NAME" >> "$GITHUB_OUTPUT"
+          echo "display_name=$DISPLAY_NAME" >> "$GITHUB_OUTPUT"
+          echo "music_prompt=$MUSIC_PROMPT" >> "$GITHUB_OUTPUT"
+          echo "fallback_music=$FALLBACK_MUSIC" >> "$GITHUB_OUTPUT"
+          echo "Target: slug=$EP_SLUG | name=$SAFE_NAME | display=$DISPLAY_NAME"
+
+      - name: Setup Node.js
+        if: steps.target.outputs.skip != 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Python
+        if: steps.target.outputs.skip != 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Validate episode guardrails before spending API credits
+        if: steps.target.outputs.skip != 'true'
+        run: python scripts/ci_validate.py "${{ steps.target.outputs.ep_dir }}"
+
+      - name: Install cloud rendering tools (ffmpeg, Playwright, Python audio/caption libs)
+        if: steps.target.outputs.skip != 'true'
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          npm install
+          npx playwright install --with-deps chromium
+          pip install requests edge-tts faster-whisper Pillow
+
+      - name: Prepare ElevenLabs 20-25F voiceover & soothing music bed
+        if: steps.target.outputs.skip != 'true'
+        env:
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          ELEVENLABS_VOICE_ID: ${{ secrets.ELEVENLABS_VOICE_ID }}
+          ELEVENLABS_MODEL_ID: ${{ vars.ELEVENLABS_MODEL_ID || 'eleven_v3' }}
+          EP_DIR: ${{ steps.target.outputs.ep_dir }}
+          MUSIC_PROMPT: ${{ steps.target.outputs.music_prompt }}
+          FALLBACK_MUSIC: ${{ steps.target.outputs.fallback_music }}
+        run: |
+          python - <<'PY'
+          import os, shutil, subprocess, sys, requests
+
+          ep_dir = os.environ["EP_DIR"]
+          api_key = os.environ.get("ELEVENLABS_API_KEY", "").strip()
+          voice_id = os.environ.get("ELEVENLABS_VOICE_ID", "").strip()
+          model_id = os.environ.get("ELEVENLABS_MODEL_ID", "eleven_v3").strip() or "eleven_v3"
+          music_prompt = os.environ.get("MUSIC_PROMPT", "").strip()
+          fallback_music = os.environ.get("FALLBACK_MUSIC", "").strip()
+
+          work_dir = os.path.join("build_audio", os.path.basename(ep_dir))
+          os.makedirs(work_dir, exist_ok=True)
+
+          voice_out = os.path.join(work_dir, "voice.mp3")
+          music_out = os.path.join(work_dir, "music.mp3")
+          script_path = os.path.join(ep_dir, "script.txt")
+
+          committed_voice = os.path.join(ep_dir, "voice.mp3")
+          if os.path.exists(committed_voice):
+              shutil.copy2(committed_voice, voice_out)
+              print("Reusing committed voice.mp3 from", committed_voice)
+          elif os.path.exists(script_path):
+              with open(script_path, "r", encoding="utf-8") as f:
+                  script_text = f.read().strip()
+
+              if api_key and voice_id:
+                  print(f"Generating ElevenLabs voiceover ({model_id})...")
+                  resp = requests.post(
+                      f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id}",
+                      headers={
+                          "xi-api-key": api_key,
+                          "Content-Type": "application/json",
+                          "Accept": "audio/mpeg",
+                      },
+                      json={"text": script_text, "model_id": model_id},
+                      timeout=120,
+                  )
+                  resp.raise_for_status()
+                  with open(voice_out, "wb") as out:
+                      out.write(resp.content)
+                  print("Saved ElevenLabs voiceover:", voice_out)
+              else:
+                  print("WARNING: ELEVENLABS_API_KEY or ELEVENLABS_VOICE_ID secret missing. Using free Edge-TTS female voice fallback.")
+                  plain_path = os.path.join(work_dir, "script_plain.txt")
+                  subprocess.run([sys.executable, "scripts/simple_check.py", script_path, "--plain", plain_path], check=False)
+                  src = plain_path if os.path.exists(plain_path) else script_path
+                  subprocess.run([
+                      "edge-tts", "--voice", "en-US-AriaNeural",
+                      "--file", src, "--write-media", voice_out
+                  ], check=True)
+                  print("Saved Edge-TTS fallback voiceover:", voice_out)
+          else:
+              raise RuntimeError(f"Neither {committed_voice} nor {script_path} exists!")
+
+          committed_music = os.path.join(ep_dir, "music.mp3")
+          music_ready = False
+
+          if os.path.exists(committed_music):
+              shutil.copy2(committed_music, music_out)
+              music_ready = True
+              print("Reusing committed music.mp3 from", committed_music)
+
+          if not music_ready and api_key:
+              try:
+                  print("Generating unique soothing music via ElevenLabs Music API...")
+                  r_mus = requests.post(
+                      "https://api.elevenlabs.io/v1/music",
+                      headers={
+                          "xi-api-key": api_key,
+                          "Content-Type": "application/json",
+                          "Accept": "audio/mpeg",
+                      },
+                      json={
+                          "prompt": music_prompt,
+                          "music_length_ms": 48000,
+                          "force_instrumental": True,
+                      },
+                      timeout=180,
+                  )
+                  if r_mus.status_code == 200 and len(r_mus.content) > 10000:
+                      with open(music_out, "wb") as out:
+                          out.write(r_mus.content)
+                      music_ready = True
+                      print("Generated ElevenLabs Music track:", music_out)
+                  else:
+                      print(f"ElevenLabs Music API returned HTTP {r_mus.status_code}; trying Sound Generation fallback.")
+              except Exception as exc:
+                  print("ElevenLabs Music API error:", exc)
+
+          if not music_ready and api_key:
+              try:
+                  print("Generating soothing ambient music via ElevenLabs Sound Generation...")
+                  r_sfx = requests.post(
+                      "https://api.elevenlabs.io/v1/sound-generation",
+                      headers={
+                          "xi-api-key": api_key,
+                          "Content-Type": "application/json",
+                          "Accept": "audio/mpeg",
+                      },
+                      json={
+                          "text": music_prompt,
+                          "duration_seconds": 22.0,
+                          "prompt_influence": 0.4,
+                      },
+                      timeout=120,
+                  )
+                  if r_sfx.status_code == 200 and len(r_sfx.content) > 10000:
+                      raw_m = os.path.join(work_dir, "music_raw.mp3")
+                      with open(raw_m, "wb") as out:
+                          out.write(r_sfx.content)
+                      subprocess.run([
+                          "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                          "-stream_loop", "2", "-i", raw_m, "-t", "52",
+                          "-c:a", "libmp3lame", "-q:a", "2", music_out
+                      ], check=True)
+                      music_ready = True
+                      print("Generated & looped ElevenLabs Sound Generation bed:", music_out)
+              except Exception as exc:
+                  print("ElevenLabs Sound Generation error:", exc)
+
+          if not music_ready:
+              fb_path = os.path.join("music", fallback_music) if fallback_music else ""
+              if not (fb_path and os.path.exists(fb_path)):
+                  if os.path.isdir("music"):
+                      mp3s = sorted(f for f in os.listdir("music") if f.lower().endswith(".mp3"))
+                      fb_path = os.path.join("music", mp3s[0]) if mp3s else ""
+              if fb_path and os.path.exists(fb_path):
+                  shutil.copy2(fb_path, music_out)
+                  music_ready = True
+                  print("Using repo fallback music bed:", fb_path)
+              else:
+                  print("No music bed available; mixing voice-only master.")
+          PY
+
+      - name: Render 9:16 & 4:5 videos, thumbnail, mix audio, captions & QA
+        if: steps.target.outputs.skip != 'true'
+        env:
+          EP_SLUG: ${{ steps.target.outputs.ep_slug }}
+          EP_DIR: ${{ steps.target.outputs.ep_dir }}
+          PROJECT_NAME: ${{ steps.target.outputs.project_name }}
+        run: |
+          OUT_DIR="dist/${PROJECT_NAME}"
+          AUDIO_DIR="build_audio/${EP_SLUG}"
+          mkdir -p "$OUT_DIR"
+
+          VOICE_FILE="${AUDIO_DIR}/voice.mp3"
+          MUSIC_FILE="${AUDIO_DIR}/music.mp3"
+          VOICE_DUR=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$VOICE_FILE")
+          echo "Measured voiceover duration: ${VOICE_DUR}s"
+
+          MUSIC_ARGS=()
+          if [ -f "$MUSIC_FILE" ]; then
+            MUSIC_ARGS=(--music "$MUSIC_FILE")
+          fi
+
+          if [ -f "${EP_DIR}/hook_9x16.mp4" ]; then
+            echo "Hybrid mode detected: stitching hook_9x16.mp4 + video_shell.html body..."
+            HOOK_DUR=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "${EP_DIR}/hook_9x16.mp4")
+            BODY_DUR=$(python -c "print(max(5.0, float('${VOICE_DUR}') - float('${HOOK_DUR}')))")
+
+            node scripts/render.js \
+              --shell assets/video_shell.html \
+              --data "${EP_DIR}/video_data.json" \
+              --name "${PROJECT_NAME}" \
+              --fit "${BODY_DUR}" \
+              --formats 916 \
+              --out "${OUT_DIR}"
+
+            SFX_ARGS=()
+            if [ -f "${EP_DIR}/sfx.wav" ]; then
+              SFX_ARGS=(--sfx "${EP_DIR}/sfx.wav")
+            fi
+
+            python scripts/stitch_hybrid.py \
+              --hook "${EP_DIR}/hook_9x16.mp4" \
+              --body "${OUT_DIR}/${PROJECT_NAME}_9x16_silent.mp4" \
+              --voice "${VOICE_FILE}" \
+              "${MUSIC_ARGS[@]}" \
+              "${SFX_ARGS[@]}" \
+              --out "${OUT_DIR}/${PROJECT_NAME}_YouTube.mp4" \
+              --out45 "${OUT_DIR}/${PROJECT_NAME}_LinkedIn.mp4"
+          else
+            echo "Standard multi-scene motion engine mode..."
+            node scripts/render.js \
+              --shell assets/video_shell.html \
+              --data "${EP_DIR}/video_data.json" \
+              --name "${PROJECT_NAME}" \
+              --fit "${VOICE_DUR}" \
+              --formats 916,45 \
+              --out "${OUT_DIR}"
+
+            python scripts/mix_audio.py \
+              --video "${OUT_DIR}/${PROJECT_NAME}_9x16_silent.mp4" \
+              --voice "${VOICE_FILE}" \
+              "${MUSIC_ARGS[@]}" \
+              --out "${OUT_DIR}/${PROJECT_NAME}_YouTube.mp4"
+
+            python scripts/mix_audio.py \
+              --video "${OUT_DIR}/${PROJECT_NAME}_4x5_silent.mp4" \
+              --voice "${VOICE_FILE}" \
+              "${MUSIC_ARGS[@]}" \
+              --out "${OUT_DIR}/${PROJECT_NAME}_LinkedIn.mp4"
+          fi
+
+          python - <<'PY'
+          import os
+          from faster_whisper import WhisperModel
+
+          ep_slug = os.environ["EP_SLUG"]
+          name = os.environ["PROJECT_NAME"]
+          voice_path = os.path.join("build_audio", ep_slug, "voice.mp3")
+          srt_path = os.path.join("dist", name, f"{name}_Captions.srt")
+
+          def fmt_ts(sec):
+              ms = int(round(sec * 1000))
+              h, ms = divmod(ms, 3600000)
+              m, ms = divmod(ms, 60000)
+              s, ms = divmod(ms, 1000)
+              return f"{h:02d}:{m:02d}:{s:02d},{ms:03d}"
+
+          model = WhisperModel("small", device="cpu", compute_type="int8")
+          segments, _ = model.transcribe(voice_path)
+          with open(srt_path, "w", encoding="utf-8") as f:
+              for idx, seg in enumerate(segments, 1):
+                  f.write(f"{idx}\n{fmt_ts(seg.start)} --> {fmt_ts(seg.end)}\n{seg.text.strip()}\n\n")
+          print("Wrote captions:", srt_path)
+          PY
+
+          python scripts/qa_frames.py "${OUT_DIR}/${PROJECT_NAME}_YouTube.mp4"
+
+          cp "${VOICE_FILE}" "${OUT_DIR}/${PROJECT_NAME}_voice.mp3"
+          [ -f "${MUSIC_FILE}" ] && cp "${MUSIC_FILE}" "${OUT_DIR}/${PROJECT_NAME}_music.mp3"
+          [ -f "${EP_DIR}/fact_sheet.md" ] && cp "${EP_DIR}/fact_sheet.md" "${OUT_DIR}/${PROJECT_NAME}_Posting_Copy.md"
+
+      - name: Upload GitHub Actions Artifact
+        if: steps.target.outputs.skip != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.target.outputs.project_name }}-final-bundle
+          path: |
+            dist/${{ steps.target.outputs.project_name }}/${{ steps.target.outputs.project_name }}_YouTube.mp4
+            dist/${{ steps.target.outputs.project_name }}/${{ steps.target.outputs.project_name }}_LinkedIn.mp4
+            dist/${{ steps.target.outputs.project_name }}/${{ steps.target.outputs.project_name }}_Thumbnail.*
+            dist/${{ steps.target.outputs.project_name }}/${{ steps.target.outputs.project_name }}_Captions.srt
+            dist/${{ steps.target.outputs.project_name }}/${{ steps.target.outputs.project_name }}_Posting_Copy.md
+            dist/${{ steps.target.outputs.project_name }}/${{ steps.target.outputs.project_name }}_voice.mp3
+            dist/${{ steps.target.outputs.project_name }}/${{ steps.target.outputs.project_name }}_music.mp3
+            dist/${{ steps.target.outputs.project_name }}/*_qa_*.png
+          retention-days: 30
+
+      - name: Publish GitHub Release (auto-syncs to Windows PC)
+        if: steps.target.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EP_SLUG: ${{ steps.target.outputs.ep_slug }}
+          PROJECT_NAME: ${{ steps.target.outputs.project_name }}
+          DISPLAY_NAME: ${{ steps.target.outputs.display_name }}
+        run: |
+          OUT_DIR="dist/${PROJECT_NAME}"
+          TAG="video-${EP_SLUG}"
+
+          FILES=()
+          for f in \
+            "${OUT_DIR}/${PROJECT_NAME}_YouTube.mp4" \
+            "${OUT_DIR}/${PROJECT_NAME}_LinkedIn.mp4" \
+            "${OUT_DIR}/${PROJECT_NAME}_Thumbnail.png" \
+            "${OUT_DIR}/${PROJECT_NAME}_Thumbnail.jpg" \
+            "${OUT_DIR}/${PROJECT_NAME}_Captions.srt" \
+            "${OUT_DIR}/${PROJECT_NAME}_Posting_Copy.md" \
+            "${OUT_DIR}/${PROJECT_NAME}_voice.mp3" \
+            "${OUT_DIR}/${PROJECT_NAME}_music.mp3" \
+            "${OUT_DIR}"/*_qa_*.png; do
+            [ -f "$f" ] && FILES+=("$f")
+          done
+
+          gh release create "$TAG" "${FILES[@]}" \
+            --title "$DISPLAY_NAME" \
+            --notes "Cloud-rendered @therealstartups video bundle for ${DISPLAY_NAME} (episodes/${EP_SLUG}). Live preview: https://sidharth112001.github.io/realstartups-studio/?episode=${EP_SLUG}" \
+            --clobber

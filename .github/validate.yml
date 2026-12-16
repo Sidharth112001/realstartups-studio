@@ -1,0 +1,28 @@
+name: Validate @therealstartups Episodes
+
+on:
+  push:
+    paths:
+      - 'episodes/**'
+      - 'scripts/ci_validate.py'
+      - 'creative_matrix.json'
+  pull_request:
+    paths:
+      - 'episodes/**'
+      - 'scripts/ci_validate.py'
+  workflow_dispatch:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Run episode guardrails
+        run: python scripts/ci_validate.py
