@@ -1,0 +1,97 @@
+{
+  "company": "Balrampur Chini",
+  "style": "neobrutal",
+  "palette": {
+    "bg": "#FFF8EB",
+    "surface": "#FFFFFF",
+    "accent": "#E63946",
+    "text": "#141414"
+  },
+  "thumb_headline": "14 DAYS TO 6",
+  "mascot_svg": "<svg viewBox='0 0 300 300' xmlns='http://www.w3.org/2000/svg'><rect x='40' y='40' width='220' height='220' rx='44' fill='#FFFFFF' stroke='#141414' stroke-width='12'/><path d='M95 210 L95 95 M150 210 L150 85 M205 210 L205 110' fill='none' stroke='#141414' stroke-width='14' stroke-linecap='round'/><circle cx='205' cy='95' r='34' fill='#E63946' stroke='#141414' stroke-width='10'/><path d='M191 95 L201 105 L220 84' fill='none' stroke='#FFFFFF' stroke-width='8' stroke-linecap='round' stroke-linejoin='round'/></svg>",
+  "beats": [
+    {
+      "dur": 5.8,
+      "scene": "mashup",
+      "badge": "THE HOOK",
+      "caption": "14 DAYS WAIT BROKEN",
+      "sub": "ONE FACTORY CHANGED THE RULE"
+    },
+    {
+      "dur": 7.5,
+      "scene": "split",
+      "badge": "THE STAKES",
+      "caption": "LATE PAY DROVE FARMERS AWAY",
+      "split": {
+        "topLabel": "RIVAL MILLS",
+        "top": "DELAYED FARMER PAYOUTS",
+        "bottomLabel": "THE RESULT",
+        "bottom": "LOST SUPPLY & TRUST"
+      }
+    },
+    {
+      "dur": 6.0,
+      "scene": "stat",
+      "badge": "THE TWIST",
+      "caption": "STRAIGHT TO BANK ACCOUNTS",
+      "stat": {
+        "left": "14 DAYS",
+        "right": "6 DAYS",
+        "label": "FARMER PAYOUT SPEED"
+      }
+    },
+    {
+      "dur": 6.5,
+      "scene": "chart",
+      "badge": "THE PROOF",
+      "caption": "THREE INCOME STREAMS BUILT",
+      "chart": {
+        "label": "MILL REVENUE MIX",
+        "bars": [
+          {
+            "k": "SUGAR",
+            "v": 60,
+            "display": "CORE"
+          },
+          {
+            "k": "POWER",
+            "v": 75,
+            "display": "CO-GEN"
+          },
+          {
+            "k": "ETHANOL",
+            "v": 95,
+            "display": "HIGH MARGIN",
+            "accent": true
+          }
+        ]
+      }
+    },
+    {
+      "dur": 9.2,
+      "scene": "timeline",
+      "badge": "HOW IT WORKED",
+      "caption": "WASTE TURNED INTO PROFIT",
+      "timeline": [
+        {
+          "year": "STEP 1",
+          "text": "FAST 6-DAY FARMER PAY"
+        },
+        {
+          "year": "STEP 2",
+          "text": "BEST CANE ARRIVED FIRST"
+        },
+        {
+          "year": "STEP 3",
+          "text": "WASTE MADE POWER & FUEL"
+        }
+      ]
+    },
+    {
+      "dur": 4.5,
+      "scene": "mashup",
+      "caption": "AND THAT PAYOUT RULE EXPLAINS WHY",
+      "sub": "LOOP BACK TO SECOND ZERO"
+    }
+  ]
+}
